@@ -38,6 +38,34 @@ BLOCKED: 2 error(s)
 
 Findings show the type and position of personal data, never the value, so the log does not become the leak.
 
+## Set up a project
+
+`init` asks for your limits and writes `policy.json`. Run it in the folder of your project:
+
+```
+$ node /path/to/agent-plan-guard/dist/cli.js init --plan plan.json
+Found 2 agent(s) in .claude/agents:
+  scout (web access)
+  writer
+Plan format: agents = tasks, id, role, mission = prompt, depends_on
+Agent roles, separated by commas: (scout, writer)
+Which roles can reach the web? Names, "all" or "none": (scout)
+Which roles only make sense after another agent, such as a reviewer? Names, "all" or "none": (none) writer
+Maximum number of agents in a plan? (6)
+For reference, your example plan:
+Estimate: 23,016 to 70,024 tokens
+  a1: 13,008 to 50,012 tokens
+  a2: 10,008 to 20,012 tokens
+Token budget for a whole plan? A number such as 400k, or "none": (none) 100k
+Personal data on its way to the web: "block" or "warn"? (block)
+
+Created policy.json. Try it: agent-plan-guard check <plan.json> --policy policy.json
+```
+
+Roles come from the Claude Code subagents in `.claude/agents` and from the example plan, if you pass one. A subagent counts as having web access unless its `tools` are all local, such as `Read` and `Edit`: `Bash` and MCP tools can reach the web too. Agents defined in your own code are not detected, so pass a plan or type their names.
+
+`--yes` accepts every default without asking.
+
 ## Plan format
 
 ```json
@@ -106,6 +134,7 @@ if (!report.ok) messages.push({ role: 'user', content: toRetryMessage(report) })
 ## CLI
 
 ```
+agent-plan-guard init [--plan <file>] [--out <file>] [--yes]
 agent-plan-guard check <plan.json | -> [--policy <file>] [--json]
 agent-plan-guard estimate <plan.json | -> [--policy <file>] [--json]
 agent-plan-guard hook [--policy <file>]

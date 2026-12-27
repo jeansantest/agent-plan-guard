@@ -4,26 +4,32 @@ import { parseArgs } from 'node:util';
 import { checkPlan } from './check.ts';
 import { ConfigError } from './errors.ts';
 import { checkHook } from './hook.ts';
+import { init } from './init.ts';
 import { defaultPolicy, loadPolicy, parseJson, readJson } from './policy.ts';
 import { formatEstimate, formatReport } from './report.ts';
 
 const USAGE = `Usage:
+  agent-plan-guard init [--plan <file>] [--out <file>] [--yes]
   agent-plan-guard check <plan.json | -> [--policy <file>] [--json]
   agent-plan-guard estimate <plan.json | -> [--policy <file>] [--json]
   agent-plan-guard hook [--policy <file>]
 
+"init" finds the agents of the project, asks for the limits and writes policy.json.
 "-" reads the plan from stdin. "hook" reads a Claude Code PreToolUse event from stdin.
 
 Exit codes: 0 ok, 1 the plan has errors, 2 bad usage or, in "hook", call blocked.`;
 
 const readStdin = (label: string) => parseJson(readFileSync(0, 'utf8'), label);
 
-function run(): number {
+async function run(): Promise<number> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       policy: { type: 'string', short: 'p' },
       json: { type: 'boolean' },
+      plan: { type: 'string' },
+      out: { type: 'string' },
+      yes: { type: 'boolean', short: 'y' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
     },
@@ -39,6 +45,16 @@ function run(): number {
   }
 
   const [command, file, ...extra] = positionals;
+  if (command === 'init' && !file) {
+    await init({
+      root: process.cwd(),
+      out: values.out ?? 'policy.json',
+      planFile: values.plan,
+      yes: values.yes,
+    });
+    return 0;
+  }
+
   const { policy, facts } = values.policy ? loadPolicy(values.policy) : { policy: defaultPolicy, facts: [] };
 
   if (command === 'hook' && !file) {
@@ -66,7 +82,7 @@ function run(): number {
 
 // Anything unexpected exits with 2: in a hook, that is the only code that blocks the call.
 try {
-  process.exitCode = run();
+  process.exitCode = await run();
 } catch (error) {
   const known =
     error instanceof ConfigError || (error as { code?: string }).code?.startsWith('ERR_PARSE_ARGS');
