@@ -1,0 +1,105 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CLI > check: exits 1 and keeps the JSON format stable 1`] = `
+{
+  "estimate": {
+    "budget": 200000,
+    "by_agent": [
+      {
+        "id": "a1",
+        "input": {
+          "high": 40028,
+          "low": 8018,
+        },
+        "output": {
+          "high": 10000,
+          "low": 5000,
+        },
+        "total": {
+          "high": 50028,
+          "low": 13018,
+        },
+      },
+      {
+        "id": "a2",
+        "input": {
+          "high": 20021,
+          "low": 10013,
+        },
+        "output": {
+          "high": 30000,
+          "low": 5000,
+        },
+        "total": {
+          "high": 50021,
+          "low": 15013,
+        },
+      },
+      {
+        "id": "a3",
+        "input": {
+          "high": 70022,
+          "low": 13014,
+        },
+        "output": {
+          "high": 10000,
+          "low": 5000,
+        },
+        "total": {
+          "high": 80022,
+          "low": 18014,
+        },
+      },
+    ],
+    "total": {
+      "high": 180071,
+      "low": 46045,
+    },
+    "within_budget": true,
+  },
+  "findings": [
+    {
+      "agent_ids": [
+        "a2",
+        "a3",
+      ],
+      "fix_hint": "Remove one of these dependencies",
+      "message": "Dependency cycle: a2 -> a3 -> a2",
+      "rule": "graph/cycle",
+      "severity": "error",
+    },
+    {
+      "agent_ids": [
+        "a1",
+      ],
+      "fix_hint": "Remove the data or describe it in general terms",
+      "message": "The mission of "a1", which has web access, contains personal data: cep",
+      "rule": "pii/detected",
+      "severity": "error",
+      "span": {
+        "end": 40,
+        "start": 31,
+      },
+    },
+    {
+      "agent_ids": [
+        "a2",
+      ],
+      "fix_hint": "Write the missing information in the mission itself",
+      "message": "The mission of "a2" refers to context the subagent may not have",
+      "rule": "mission/dangling-context",
+      "severity": "warn",
+      "span": {
+        "end": 32,
+        "start": 20,
+      },
+    },
+  ],
+  "levels": [
+    [
+      "a1",
+    ],
+  ],
+  "ok": false,
+}
+`;

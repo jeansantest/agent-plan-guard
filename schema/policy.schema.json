@@ -1,0 +1,105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "agent-plan-guard policy",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["low", "high"],
+      "properties": {
+        "low": { "type": "integer", "minimum": 0 },
+        "high": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "name": { "type": "string", "minLength": 1 }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "fields": {
+      "description": "Property names used by your plan, when they differ from the defaults.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agents": { "$ref": "#/definitions/name" },
+        "id": { "$ref": "#/definitions/name" },
+        "role": { "$ref": "#/definitions/name" },
+        "mission": { "$ref": "#/definitions/name" },
+        "depends_on": { "$ref": "#/definitions/name" },
+        "max_output_tokens": { "$ref": "#/definitions/name" }
+      }
+    },
+    "max_agents": { "type": "integer", "minimum": 1 },
+    "roles": {
+      "description": "Replaces the default roles. Any role missing here is unknown and treated as having web access.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "web": { "description": "The role can send text to the web.", "type": "boolean" },
+          "requires_deps": { "type": "boolean" },
+          "output_tokens": { "$ref": "#/definitions/range" }
+        }
+      }
+    },
+    "severity": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "plan/max-agents",
+          "graph/duplicate-id",
+          "graph/self-dependency",
+          "graph/missing-dependency",
+          "graph/cycle",
+          "role/unknown",
+          "role/missing-dependency",
+          "role/web-without-access",
+          "mission/dangling-context",
+          "pii/detected",
+          "pii/known-fact",
+          "pii/flows-to-web",
+          "budget/exceeded",
+          "budget/at-risk"
+        ]
+      },
+      "additionalProperties": { "enum": ["error", "warn", "info", "off"] }
+    },
+    "pii": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "detectors": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["email", "cpf", "cnpj", "phone_br", "cep"] }
+        },
+        "facts_file": {
+          "description": "JSON file with [{ id, value }], relative to the policy file. Keep it out of git.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_total_tokens": { "type": "integer", "minimum": 1 },
+        "chars_per_token": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": { "type": "number", "exclusiveMinimum": 0 },
+            "max": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "web_overhead_tokens": { "$ref": "#/definitions/range" },
+        "inject_upstream_outputs": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "session_id": "abc123",
+  "cwd": "/home/user/project",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Agent",
+  "tool_input": {
+    "description": "Find offices",
+    "prompt": "Find offices near CEP 01310-100",
+    "subagent_type": "researcher"
+  }
+}

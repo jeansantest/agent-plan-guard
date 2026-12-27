@@ -1,0 +1,22 @@
+{
+  "agents": [
+    {
+      "id": "a1",
+      "role": "researcher",
+      "mission": "Find coworking spaces near CEP 01310-100 and list prices with the source URL.",
+      "depends_on": []
+    },
+    {
+      "id": "a2",
+      "role": "analyst",
+      "mission": "Compare the options as discussed above and recommend one.",
+      "depends_on": ["a1", "a3"]
+    },
+    {
+      "id": "a3",
+      "role": "reviewer",
+      "mission": "Check the prices and the recommendation against the sources.",
+      "depends_on": ["a2"]
+    }
+  ]
+}

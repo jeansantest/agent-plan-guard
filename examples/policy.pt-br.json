@@ -1,0 +1,11 @@
+{
+  "$schema": "../schema/policy.schema.json",
+  "fields": { "agents": "tarefas", "role": "casta", "mission": "missao", "depends_on": "depende_de" },
+  "roles": {
+    "exploradora": { "web": true, "output_tokens": { "low": 5000, "high": 10000 } },
+    "estudiosa": { "output_tokens": { "low": 5000, "high": 30000 } },
+    "construtora": { "output_tokens": { "low": 5000, "high": 30000 } },
+    "guardia": { "web": true, "requires_deps": true, "output_tokens": { "low": 5000, "high": 10000 } }
+  },
+  "budget": { "max_total_tokens": 400000 }
+}

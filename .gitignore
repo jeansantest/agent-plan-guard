@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+*.tgz
+facts.json
+!examples/facts.json
+.claude/settings.local.json

@@ -1,0 +1,12 @@
+{
+  "$schema": "../schema/policy.schema.json",
+  "max_agents": 6,
+  "roles": {
+    "researcher": { "web": true, "output_tokens": { "low": 5000, "high": 10000 } },
+    "analyst": { "output_tokens": { "low": 5000, "high": 30000 } },
+    "reviewer": { "web": true, "requires_deps": true, "output_tokens": { "low": 5000, "high": 10000 } }
+  },
+  "severity": { "mission/dangling-context": "warn" },
+  "pii": { "detectors": ["email", "cpf", "cnpj", "phone_br", "cep"], "facts_file": "facts.json" },
+  "budget": { "max_total_tokens": 200000 }
+}

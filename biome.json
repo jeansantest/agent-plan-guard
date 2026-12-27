@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["**", "!dist", "!coverage", "!package-lock.json", "!CHANGELOG.md"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 110, "lineEnding": "lf" },
+  "javascript": { "formatter": { "quoteStyle": "single" } }
+}

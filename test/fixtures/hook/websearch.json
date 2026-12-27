@@ -1,0 +1,8 @@
+{
+  "session_id": "abc123",
+  "cwd": "/home/user/project",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "WebSearch",
+  "tool_input": { "query": "react hooks best practices" }
+}

@@ -1,0 +1,60 @@
+{
+  "name": "agent-plan-guard",
+  "version": "0.0.0",
+  "description": "Deterministic semantic checks for multi-agent plans: dependency graph, role rules, PII and token budget, before any subagent runs.",
+  "keywords": [
+    "ai-agents",
+    "multi-agent",
+    "orchestrator",
+    "llm",
+    "claude-code",
+    "guardrails",
+    "pii",
+    "structured-outputs"
+  ],
+  "license": "MIT",
+  "author": "Jean Esteves",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeansantest/agent-plan-guard.git"
+  },
+  "bugs": "https://github.com/jeansantest/agent-plan-guard/issues",
+  "homepage": "https://github.com/jeansantest/agent-plan-guard#readme",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "agent-plan-guard": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./policy.schema.json": "./schema/policy.schema.json"
+  },
+  "files": [
+    "dist",
+    "schema"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "biome ci .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "ajv": "^8.21.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
