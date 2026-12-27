@@ -80,6 +80,87 @@ describe('known facts', () => {
   });
 });
 
+describe('variations of known facts', () => {
+  const facts = [
+    { id: 'home', value: 'Rua das Acácias, 42' },
+    { id: 'work', value: 'Av. Brasil, 1500' },
+    { id: 'person', kind: 'name', value: 'Maria Clara de Souza Lima' },
+  ];
+  const found = (text: string) => findFacts(text, facts).map((m) => [m.fact_id, text.slice(m.start, m.end)]);
+
+  it.each([
+    ['perto da R. das Acácias, 42.', 'home', 'R. das Acácias, 42'],
+    ['Rua das Acácias, nº 42', 'home', 'Rua das Acácias, nº 42'],
+    ['na Avenida Brasil 1500', 'work', 'Avenida Brasil 1500'],
+    ['sobre Maria Souza, dev', 'person', 'Maria Souza'],
+    ['sobre Maria C. Lima.', 'person', 'Maria C. Lima'],
+    ['sobre maria clara de souza lima', 'person', 'maria clara de souza lima'],
+    ['sobre Maria de Souza e outros', 'person', 'Maria de Souza'],
+  ])('finds "%s"', (text, id, value) => {
+    expect(found(text)).toEqual([[id, value]]);
+  });
+
+  it.each([
+    'Maria',
+    'Maria C. e Ana',
+    'Maria de Fátima',
+    'Maria Oliveira Souza',
+    'Souza Lima',
+    'Rua das Acácias, 43',
+    'Rua Brasil, 1500',
+  ])('ignores "%s"', (text) => {
+    expect(found(text)).toEqual([]);
+  });
+
+  it('needs kind "name" to skip middle names', () => {
+    expect(findFacts('Maria Lima', [{ id: 'x', value: 'Maria Clara Lima' }])).toEqual([]);
+  });
+});
+
+describe('many known facts', () => {
+  const web = (mission: string) => [agent('a1', { role: 'researcher', mission })];
+
+  it('finds every one of 1000 facts in the same mission', () => {
+    const facts = Array.from({ length: 1000 }, (_, i) => ({ id: `client_${i}`, value: `Cliente ${i} Ltda` }));
+    const mission = facts.map((f) => f.value).join(', ');
+    const found = findFacts(mission, facts);
+    expect(new Set(found.map((m) => m.fact_id)).size).toBe(1000);
+    expect(found).toHaveLength(1000);
+  });
+
+  it('reports only the longer of two overlapping facts, and both when apart', () => {
+    const facts = [
+      { id: 'short', value: 'Acme' },
+      { id: 'long', value: 'Acme Digital' },
+      { id: 'inner', value: 'Digital' },
+    ];
+    expect(findFacts('A Acme Digital cresceu.', facts).map((m) => m.fact_id)).toEqual(['long']);
+    expect(findFacts('Acme e Acme Digital', facts).map((m) => m.fact_id)).toEqual(['short', 'long']);
+    expect(findFacts('Acme', [...facts, { id: 'same', value: 'ACME' }]).map((m) => m.fact_id)).toEqual([
+      'short',
+      'same',
+    ]);
+  });
+
+  it('does not let a repeated fact push the others out of the retry message', () => {
+    const facts = [
+      { id: 'company', value: 'Acme' },
+      ...Array.from({ length: 30 }, (_, i) => ({ id: `client_${i}`, value: `Cliente ${i} Ltda` })),
+    ];
+    const mission = `${'Acme '.repeat(60)}${facts.map((f) => f.value).join(', ')}`;
+    const report = check(web(mission), {}, facts);
+    const message = toRetryMessage(report);
+    for (const { id, value } of facts) {
+      expect(message).toContain(`(fact_id=${id})`);
+      expect(message).not.toContain(value);
+    }
+    expect(message).toContain('(61 times)');
+    expect(message).not.toContain('more');
+    expect(report.findings).toHaveLength(91);
+    expect(formatReport(report)).toContain('BLOCKED: 31 error(s)');
+  });
+});
+
 describe('PII rules', () => {
   const mission = 'Escreva para joao@example.com.';
 

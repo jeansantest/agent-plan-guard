@@ -58,13 +58,23 @@ Estimate: 23,016 to 70,024 tokens
   a2: 10,008 to 20,012 tokens
 Token budget for a whole plan? A number such as 400k, or "none": (none) 100k
 Personal data on its way to the web: "block" or "warn"? (block)
+Personal data found in your git config and CLAUDE.md files:
+  Protect name "Maria Clara Souza"? (yes)
+  Protect email "maria@example.com"? (yes)
+Anything else to protect, such as your address, company or clients?
+  One per line, Enter to finish: Rua das Acácias, 42
+  One per line, Enter to finish:
+
+Saved 3 value(s) in facts.json, which .gitignore keeps out of git.
 
 Created policy.json. Try it: agent-plan-guard check <plan.json> --policy policy.json
 ```
 
 Roles come from the Claude Code subagents in `.claude/agents` and from the example plan, if you pass one. A subagent counts as having web access unless its `tools` are all local, such as `Read` and `Edit`: `Bash` and MCP tools can reach the web too. Agents defined in your own code are not detected, so pass a plan or type their names.
 
-`--yes` accepts every default without asking.
+Personal data goes to `facts.json` only after you confirm each value, and `init` adds the file to `.gitignore`. Names, addresses, companies and clients have no fixed format, so this list is the only way to catch them.
+
+`--yes` accepts every default without asking, and leaves personal data out.
 
 ## Plan format
 
@@ -105,18 +115,18 @@ CPF and CNPJ are matched by check digit, including the alphanumeric CNPJ. The mi
 
 Everything is optional. See [examples/policy.json](examples/policy.json) and the [JSON Schema](schema/policy.schema.json).
 
-| Property                         | Default                                        |                                                                                              |
-| -------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `fields`                         | names above                                    | Your plan's property names                                                                   |
-| `max_agents`                     | 6                                              |                                                                                              |
-| `roles`                          | `researcher`, `analyst`, `builder`, `reviewer` | Replaces the defaults. Each role takes `web`, `requires_deps` and `output_tokens`            |
-| `severity`                       | table above                                    | `error`, `warn`, `info` or `off` for each rule                                               |
-| `pii.detectors`                  | all                                            | `email`, `cpf`, `cnpj`, `phone_br`, `cep`                                                    |
-| `pii.facts_file`                 | none                                           | `[{ "id": "home_address", "value": "..." }]`, relative to the policy. **Keep it out of git** |
-| `budget.max_total_tokens`        | none                                           |                                                                                              |
-| `budget.web_overhead_tokens`     | 8,000 to 40,000                                | Input added for each agent with web access                                                   |
-| `budget.chars_per_token`         | 2.8 to 4.5                                     |                                                                                              |
-| `budget.inject_upstream_outputs` | true                                           | Counts each dependency's output as input                                                     |
+| Property                         | Default                                        |                                                                                                                                                                                          |
+| -------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fields`                         | names above                                    | Your plan's property names                                                                                                                                                               |
+| `max_agents`                     | 6                                              |                                                                                                                                                                                          |
+| `roles`                          | `researcher`, `analyst`, `builder`, `reviewer` | Replaces the defaults. Each role takes `web`, `requires_deps` and `output_tokens`                                                                                                        |
+| `severity`                       | table above                                    | `error`, `warn`, `info` or `off` for each rule                                                                                                                                           |
+| `pii.detectors`                  | all                                            | `email`, `cpf`, `cnpj`, `phone_br`, `cep`                                                                                                                                                |
+| `pii.facts_file`                 | none                                           | `[{ "id": "home_address", "value": "..." }]`, relative to the policy. **Keep it out of git**. With `"kind": "name"`, "Maria Clara Souza" also matches "Maria Souza" and "Maria C. Souza" |
+| `budget.max_total_tokens`        | none                                           |                                                                                                                                                                                          |
+| `budget.web_overhead_tokens`     | 8,000 to 40,000                                | Input added for each agent with web access                                                                                                                                               |
+| `budget.chars_per_token`         | 2.8 to 4.5                                     |                                                                                                                                                                                          |
+| `budget.inject_upstream_outputs` | true                                           | Counts each dependency's output as input                                                                                                                                                 |
 
 An unknown role counts as having web access, so a typo does not turn the PII checks off.
 
@@ -170,7 +180,7 @@ Add your subagent types to `roles`: the ones without `web` can receive personal 
 
 ## Limitations
 
-- **PII detection is not a privacy guarantee.** Regexes and a list miss names, addresses and data written in unusual ways, unless you list them as facts.
+- **PII detection is not a privacy guarantee.** The regexes only know data with a fixed format. Names, addresses and companies are caught only if they are in your facts, and matching tolerates accents, case, punctuation, address abbreviations ("R." for "Rua") and missing middle names, not nicknames, typos or a first name alone.
 - **The estimate is a heuristic.** It ignores prompt caching, retries, thinking and the growth of the context at each tool call. The default output ranges come from 26 runs of one research system; the web overhead is a guess. Set your own numbers.
 - **It only sees the mission**, not what the subagent gets from elsewhere, such as memory or `CLAUDE.md`.
 - **It does not judge quality.** A valid plan can still be a bad plan.

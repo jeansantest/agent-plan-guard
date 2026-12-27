@@ -116,4 +116,6 @@ export interface PolicyInput {
 export interface Fact {
   id: string;
   value: string;
+  /** "name" also matches the name of a person without the middle names. */
+  kind?: string;
 }

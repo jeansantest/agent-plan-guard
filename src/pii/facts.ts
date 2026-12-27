@@ -44,29 +44,107 @@ function normalize(original: string, separator: '' | ' '): Normalized {
 
 export const normalizeFact = (value: string): string => normalize(value, '').text;
 
-function* occurrences(haystack: string, needle: string) {
-  for (let i = haystack.indexOf(needle); i !== -1; i = haystack.indexOf(needle, i + 1)) yield i;
+interface Token {
+  text: string;
+  start: number;
+  end: number;
+}
+
+const ABBREVIATIONS = new Map(
+  Object.entries({
+    r: 'rua',
+    av: 'avenida',
+    al: 'alameda',
+    tv: 'travessa',
+    trav: 'travessa',
+    pc: 'praca',
+    pca: 'praca',
+    rod: 'rodovia',
+    estr: 'estrada',
+    st: 'street',
+    ave: 'avenue',
+    rd: 'road',
+    blvd: 'boulevard',
+  }),
+);
+const NUMBER_MARKS = new Set(['n', 'no', 'num', 'numero']);
+const PARTICLES = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+
+/** Words of the text, with address abbreviations expanded and the "nº" before a number dropped. */
+function tokenize(original: string): Token[] {
+  const { text, starts, ends } = normalize(original, ' ');
+  const tokens = [...text.matchAll(/[^ ]+/g)].map(({ 0: word, index }) => ({
+    text: ABBREVIATIONS.get(word) ?? word,
+    start: starts[index] ?? 0,
+    end: ends[index + word.length - 1] ?? original.length,
+  }));
+  return tokens.filter((t, i) => !(NUMBER_MARKS.has(t.text) && /^\d/.test(tokens[i + 1]?.text ?? '')));
+}
+
+type Matcher = (tokens: Token[], from: number) => number | null;
+
+const exactly =
+  (words: string[]): Matcher =>
+  (tokens, from) =>
+    words.every((word, i) => tokens[from + i]?.text === word) ? from + words.length - 1 : null;
+
+/** First name followed by any of the others, in order: "Maria Souza" and "Maria C. Souza" for "Maria Clara Souza". */
+const personName =
+  ([first, ...others]: string[]): Matcher =>
+  (tokens, from) => {
+    if (tokens[from]?.text !== first) return null;
+    let last: number | null = null;
+    let next = 0;
+    for (let i = from + 1; i < tokens.length; i++) {
+      const word = tokens[i]?.text ?? '';
+      const at = others.findIndex(
+        (o, j) => j >= next && (o === word || (word.length === 1 && o.startsWith(word))),
+      );
+      if (at === -1) break;
+      next = at + 1;
+      if (word.length > 1 && !PARTICLES.has(word)) last = i;
+    }
+    return last;
+  };
+
+function findNumber(text: string, compact: Normalized, value: string): Omit<FactMatch, 'fact_id'>[] {
+  const needle = normalizeFact(value);
+  const matches = [];
+  for (let i = compact.text.indexOf(needle); needle && i !== -1; i = compact.text.indexOf(needle, i + 1)) {
+    const start = compact.starts[i] ?? 0;
+    const end = compact.ends[i + needle.length - 1] ?? text.length;
+    if (!/\p{N}/u.test(`${text[start - 1] ?? ''}${text[end] ?? ''}`)) matches.push({ start, end });
+  }
+  return matches;
 }
 
 export function findFacts(text: string, facts: readonly Fact[]): FactMatch[] {
   if (!facts.length) return [];
-  const spaced = normalize(text, ' ');
+  const tokens = tokenize(text);
   const compact = normalize(text, '');
-  const matches: FactMatch[] = [];
 
-  for (const { id, value } of facts) {
-    // Phones and documents show up with any punctuation, so numbers are compared without separators.
-    const numeric = !/\p{L}/u.test(value);
-    const source = numeric ? compact : spaced;
-    const needle = normalize(value, numeric ? '' : ' ').text.trim();
-    const boundary = numeric ? /\p{N}/u : /[\p{L}\p{N}]/u;
-    for (const i of needle ? occurrences(source.text, needle) : []) {
-      const start = source.starts[i] ?? 0;
-      const end = source.ends[i + needle.length - 1] ?? text.length;
-      const before = numeric ? (text[start - 1] ?? '') : (source.text[i - 1] ?? '');
-      const after = numeric ? (text[end] ?? '') : (source.text[i + needle.length] ?? '');
-      if (!boundary.test(before) && !boundary.test(after)) matches.push({ fact_id: id, start, end });
-    }
-  }
-  return matches.sort((a, b) => a.start - b.start);
+  const matches = facts
+    .flatMap(({ id, value, kind }): FactMatch[] => {
+      // Phones and documents show up with any punctuation, so numbers are compared without separators.
+      if (!/\p{L}/u.test(value)) return findNumber(text, compact, value).map((m) => ({ fact_id: id, ...m }));
+
+      const words = tokenize(value).map((t) => t.text);
+      if (!words.length) return [];
+      const match = kind === 'name' && words.length > 1 ? personName(words) : exactly(words);
+      return tokens.flatMap((token, i) => {
+        const last = match(tokens, i);
+        return last === null
+          ? []
+          : [{ fact_id: id, start: token.start, end: tokens[last]?.end ?? token.end }];
+      });
+    })
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  // "Acme" inside "Acme Digital" is the same leak: only the longer fact is reported.
+  let widest: FactMatch | undefined;
+  return matches.filter((m) => {
+    if (widest && m.end <= widest.end && (m.start !== widest.start || m.end !== widest.end)) return false;
+    widest = m;
+    return true;
+  });
 }

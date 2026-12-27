@@ -41,7 +41,7 @@ const validateFacts = ajv.compile<Fact[]>({
   items: {
     type: 'object',
     required: ['id', 'value'],
-    properties: { id: { type: 'string', minLength: 1 }, value: { type: 'string' } },
+    properties: { id: { type: 'string', minLength: 1 }, value: { type: 'string' }, kind: { type: 'string' } },
   },
 });
 

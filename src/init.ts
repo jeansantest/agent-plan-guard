@@ -1,11 +1,14 @@
 import { existsSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { findProjectAgents } from './agents.ts';
 import { checkPlan } from './check.ts';
 import { ConfigError } from './errors.ts';
-import { defaultPolicy, definePolicy, readJson } from './policy.ts';
+import { addFacts, ignoreFile, isTracked, suggestFacts } from './personal.ts';
+import { normalizeFact } from './pii/facts.ts';
+import { defaultPolicy, definePolicy, parseFacts, readJson } from './policy.ts';
 import { formatEstimate } from './report.ts';
-import type { Fields, PolicyInput, Role } from './types.ts';
+import type { Fact, Fields, PolicyInput, Role } from './types.ts';
 
 const SCHEMA_URL =
   'https://raw.githubusercontent.com/jeansantest/agent-plan-guard/main/schema/policy.schema.json';
@@ -217,13 +220,48 @@ export async function init({ root, out, planFile, yes }: InitOptions): Promise<v
     );
     if (pii === 'warn') policy.severity = { 'pii/detected': 'warn', 'pii/known-fact': 'warn' };
 
+    const factsFile = path.join(path.dirname(out), 'facts.json');
+    const saved = existsSync(factsFile) ? parseFacts(readJson(factsFile)) : [];
+    const chosen: Omit<Fact, 'id'>[] = [];
+    if (lines) {
+      const known = new Set(saved.map((f) => normalizeFact(f.value)));
+      const suggestions = suggestFacts(root).filter((s) => !known.has(normalizeFact(s.value)));
+      if (suggestions.length) console.log('Personal data found in your git config and CLAUDE.md files:');
+      for (const { kind, value } of suggestions) {
+        if (await ask(`  Protect ${kind} "${value}"?`, 'yes', yesNo)) chosen.push({ kind, value });
+      }
+      console.log('Anything else to protect, such as your address, company or clients?');
+      for (;;) {
+        const value = await ask('  One per line, Enter to finish:', '', (answer) =>
+          answer && normalizeFact(answer).length < 3
+            ? new Error('Type at least 3 letters or digits.')
+            : answer,
+        );
+        if (!value) break;
+        chosen.push({ value });
+      }
+    }
+    const facts = addFacts(saved, chosen);
+    if (facts.length) policy.pii = { facts_file: 'facts.json' };
+
     definePolicy(policy);
     try {
+      if (facts.length) {
+        // First, so the file never exists without being ignored.
+        ignoreFile(factsFile);
+        writeFileSync(factsFile, `${JSON.stringify(facts, null, 2)}\n`, { mode: 0o600 });
+      }
       writeFileSync(out, `${JSON.stringify(policy, null, 2)}\n`);
     } catch (error) {
       throw new ConfigError(
-        `Cannot write ${out} (${(error as NodeJS.ErrnoException).code ?? 'unknown error'})`,
+        `Cannot write the files (${(error as NodeJS.ErrnoException).code ?? 'unknown error'})`,
       );
+    }
+    if (facts.length) {
+      console.log(`\nSaved ${facts.length} value(s) in ${factsFile}, which .gitignore keeps out of git.`);
+      if (isTracked(factsFile)) {
+        console.log(`WARNING: git already tracks this file. Run: git rm --cached "${factsFile}"`);
+      }
     }
     console.log(`\nCreated ${out}. Try it: agent-plan-guard check <plan.json> --policy ${out}`);
   } finally {
